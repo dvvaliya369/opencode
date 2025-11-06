@@ -1,0 +1,35 @@
+{
+  "data": {},
+  "providers": {
+    "anthropic": {
+      "apiKey": "",
+      "disabled": true
+    },
+    "openrouter": {
+      "apiKey": "test-key-12345",
+      "disabled": false
+    }
+  },
+  "agents": {
+    "coder": {
+      "model": "openrouter.claude-3.7-sonnet",
+      "maxTokens": 200000,
+      "reasoningEffort": ""
+    },
+    "task": {
+      "model": "openrouter.claude-3.7-sonnet",
+      "maxTokens": 200000,
+      "reasoningEffort": ""
+    },
+    "title": {
+      "model": "openrouter.claude-3.5-haiku",
+      "maxTokens": 80,
+      "reasoningEffort": ""
+    }
+  },
+  "tui": {
+    "theme": "opencode"
+  },
+  "shell": {},
+  "autoCompact": true
+}

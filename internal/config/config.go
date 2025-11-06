@@ -296,7 +296,7 @@ func setProviderDefaults() {
 	// 9. Google Cloud VertexAI
 
 	// copilot configuration
-	if key := viper.GetString("providers.copilot.apiKey"); strings.TrimSpace(key) != "" {
+	if key := viper.GetString("providers.copilot.apiKey"); strings.TrimSpace(key) != "" && !viper.GetBool("providers.copilot.disabled") {
 		viper.SetDefault("agents.coder.model", models.CopilotGPT4o)
 		viper.SetDefault("agents.summarizer.model", models.CopilotGPT4o)
 		viper.SetDefault("agents.task.model", models.CopilotGPT4o)
@@ -305,7 +305,7 @@ func setProviderDefaults() {
 	}
 
 	// Anthropic configuration
-	if key := viper.GetString("providers.anthropic.apiKey"); strings.TrimSpace(key) != "" {
+	if key := viper.GetString("providers.anthropic.apiKey"); strings.TrimSpace(key) != "" && !viper.GetBool("providers.anthropic.disabled") {
 		viper.SetDefault("agents.coder.model", models.Claude4Sonnet)
 		viper.SetDefault("agents.summarizer.model", models.Claude4Sonnet)
 		viper.SetDefault("agents.task.model", models.Claude4Sonnet)
@@ -314,7 +314,7 @@ func setProviderDefaults() {
 	}
 
 	// OpenAI configuration
-	if key := viper.GetString("providers.openai.apiKey"); strings.TrimSpace(key) != "" {
+	if key := viper.GetString("providers.openai.apiKey"); strings.TrimSpace(key) != "" && !viper.GetBool("providers.openai.disabled") {
 		viper.SetDefault("agents.coder.model", models.GPT41)
 		viper.SetDefault("agents.summarizer.model", models.GPT41)
 		viper.SetDefault("agents.task.model", models.GPT41Mini)
@@ -323,7 +323,7 @@ func setProviderDefaults() {
 	}
 
 	// Google Gemini configuration
-	if key := viper.GetString("providers.gemini.apiKey"); strings.TrimSpace(key) != "" {
+	if key := viper.GetString("providers.gemini.apiKey"); strings.TrimSpace(key) != "" && !viper.GetBool("providers.gemini.disabled") {
 		viper.SetDefault("agents.coder.model", models.Gemini25)
 		viper.SetDefault("agents.summarizer.model", models.Gemini25)
 		viper.SetDefault("agents.task.model", models.Gemini25Flash)
@@ -332,7 +332,7 @@ func setProviderDefaults() {
 	}
 
 	// Groq configuration
-	if key := viper.GetString("providers.groq.apiKey"); strings.TrimSpace(key) != "" {
+	if key := viper.GetString("providers.groq.apiKey"); strings.TrimSpace(key) != "" && !viper.GetBool("providers.groq.disabled") {
 		viper.SetDefault("agents.coder.model", models.QWENQwq)
 		viper.SetDefault("agents.summarizer.model", models.QWENQwq)
 		viper.SetDefault("agents.task.model", models.QWENQwq)
@@ -341,7 +341,7 @@ func setProviderDefaults() {
 	}
 
 	// OpenRouter configuration
-	if key := viper.GetString("providers.openrouter.apiKey"); strings.TrimSpace(key) != "" {
+	if key := viper.GetString("providers.openrouter.apiKey"); strings.TrimSpace(key) != "" && !viper.GetBool("providers.openrouter.disabled") {
 		viper.SetDefault("agents.coder.model", models.OpenRouterClaude37Sonnet)
 		viper.SetDefault("agents.summarizer.model", models.OpenRouterClaude37Sonnet)
 		viper.SetDefault("agents.task.model", models.OpenRouterClaude37Sonnet)
@@ -350,7 +350,7 @@ func setProviderDefaults() {
 	}
 
 	// XAI configuration
-	if key := viper.GetString("providers.xai.apiKey"); strings.TrimSpace(key) != "" {
+	if key := viper.GetString("providers.xai.apiKey"); strings.TrimSpace(key) != "" && !viper.GetBool("providers.xai.disabled") {
 		viper.SetDefault("agents.coder.model", models.XAIGrok3Beta)
 		viper.SetDefault("agents.summarizer.model", models.XAIGrok3Beta)
 		viper.SetDefault("agents.task.model", models.XAIGrok3Beta)
@@ -359,7 +359,7 @@ func setProviderDefaults() {
 	}
 
 	// AWS Bedrock configuration
-	if hasAWSCredentials() {
+	if hasAWSCredentials() && !viper.GetBool("providers.bedrock.disabled") {
 		viper.SetDefault("agents.coder.model", models.BedrockClaude37Sonnet)
 		viper.SetDefault("agents.summarizer.model", models.BedrockClaude37Sonnet)
 		viper.SetDefault("agents.task.model", models.BedrockClaude37Sonnet)
@@ -368,7 +368,7 @@ func setProviderDefaults() {
 	}
 
 	// Azure OpenAI configuration
-	if os.Getenv("AZURE_OPENAI_ENDPOINT") != "" {
+	if os.Getenv("AZURE_OPENAI_ENDPOINT") != "" && !viper.GetBool("providers.azure.disabled") {
 		viper.SetDefault("agents.coder.model", models.AzureGPT41)
 		viper.SetDefault("agents.summarizer.model", models.AzureGPT41)
 		viper.SetDefault("agents.task.model", models.AzureGPT41Mini)
@@ -377,7 +377,7 @@ func setProviderDefaults() {
 	}
 
 	// Google Cloud VertexAI configuration
-	if hasVertexAICredentials() {
+	if hasVertexAICredentials() && !viper.GetBool("providers.vertexai.disabled") {
 		viper.SetDefault("agents.coder.model", models.VertexAIGemini25)
 		viper.SetDefault("agents.summarizer.model", models.VertexAIGemini25)
 		viper.SetDefault("agents.task.model", models.VertexAIGemini25Flash)
@@ -640,6 +640,17 @@ func Validate() error {
 	return nil
 }
 
+// isProviderDisabled checks if a provider is explicitly disabled in the config
+func isProviderDisabled(provider models.ModelProvider) bool {
+	if cfg == nil {
+		return false
+	}
+	if providerCfg, ok := cfg.Providers[provider]; ok {
+		return providerCfg.Disabled
+	}
+	return false
+}
+
 // getProviderAPIKey gets the API key for a provider from environment variables
 func getProviderAPIKey(provider models.ModelProvider) string {
 	switch provider {
@@ -669,7 +680,8 @@ func getProviderAPIKey(provider models.ModelProvider) string {
 
 // setDefaultModelForAgent sets a default model for an agent based on available providers
 func setDefaultModelForAgent(agent AgentName) bool {
-	if hasCopilotCredentials() {
+	// Check if provider is explicitly disabled in config
+	if hasCopilotCredentials() && !isProviderDisabled(models.ProviderCopilot) {
 		maxTokens := int64(5000)
 		if agent == AgentTitle {
 			maxTokens = 80
@@ -682,7 +694,7 @@ func setDefaultModelForAgent(agent AgentName) bool {
 		return true
 	}
 	// Check providers in order of preference
-	if apiKey := os.Getenv("ANTHROPIC_API_KEY"); apiKey != "" {
+	if apiKey := os.Getenv("ANTHROPIC_API_KEY"); apiKey != "" && !isProviderDisabled(models.ProviderAnthropic) {
 		maxTokens := int64(5000)
 		if agent == AgentTitle {
 			maxTokens = 80
@@ -694,7 +706,7 @@ func setDefaultModelForAgent(agent AgentName) bool {
 		return true
 	}
 
-	if apiKey := os.Getenv("OPENAI_API_KEY"); apiKey != "" {
+	if apiKey := os.Getenv("OPENAI_API_KEY"); apiKey != "" && !isProviderDisabled(models.ProviderOpenAI) {
 		var model models.ModelID
 		maxTokens := int64(5000)
 		reasoningEffort := ""
@@ -722,7 +734,7 @@ func setDefaultModelForAgent(agent AgentName) bool {
 		return true
 	}
 
-	if apiKey := os.Getenv("OPENROUTER_API_KEY"); apiKey != "" {
+	if apiKey := os.Getenv("OPENROUTER_API_KEY"); apiKey != "" && !isProviderDisabled(models.ProviderOpenRouter) {
 		var model models.ModelID
 		maxTokens := int64(5000)
 		reasoningEffort := ""
@@ -750,7 +762,7 @@ func setDefaultModelForAgent(agent AgentName) bool {
 		return true
 	}
 
-	if apiKey := os.Getenv("GEMINI_API_KEY"); apiKey != "" {
+	if apiKey := os.Getenv("GEMINI_API_KEY"); apiKey != "" && !isProviderDisabled(models.ProviderGemini) {
 		var model models.ModelID
 		maxTokens := int64(5000)
 
@@ -768,7 +780,7 @@ func setDefaultModelForAgent(agent AgentName) bool {
 		return true
 	}
 
-	if apiKey := os.Getenv("GROQ_API_KEY"); apiKey != "" {
+	if apiKey := os.Getenv("GROQ_API_KEY"); apiKey != "" && !isProviderDisabled(models.ProviderGROQ) {
 		maxTokens := int64(5000)
 		if agent == AgentTitle {
 			maxTokens = 80
@@ -781,7 +793,7 @@ func setDefaultModelForAgent(agent AgentName) bool {
 		return true
 	}
 
-	if hasAWSCredentials() {
+	if hasAWSCredentials() && !isProviderDisabled(models.ProviderBedrock) {
 		maxTokens := int64(5000)
 		if agent == AgentTitle {
 			maxTokens = 80
@@ -795,7 +807,7 @@ func setDefaultModelForAgent(agent AgentName) bool {
 		return true
 	}
 
-	if hasVertexAICredentials() {
+	if hasVertexAICredentials() && !isProviderDisabled(models.ProviderVertexAI) {
 		var model models.ModelID
 		maxTokens := int64(5000)
 
