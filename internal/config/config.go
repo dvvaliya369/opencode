@@ -605,11 +605,41 @@ func validateAgent(cfg *Config, name AgentName, agent Agent) error {
 	return nil
 }
 
+// ensureRequiredAgents ensures all required agents exist in the configuration.
+// If any required agent is missing, it will be added with default values.
+func ensureRequiredAgents() {
+	if cfg.Agents == nil {
+		cfg.Agents = make(map[AgentName]Agent)
+	}
+
+	// List of required agents
+	requiredAgents := []AgentName{
+		AgentCoder,
+		AgentTask,
+		AgentTitle,
+		AgentSummarizer,
+	}
+
+	// Check each required agent and add with defaults if missing
+	for _, agentName := range requiredAgents {
+		if _, exists := cfg.Agents[agentName]; !exists {
+			logging.Info("required agent not found in config, adding with defaults", "agent", agentName)
+			// Use setDefaultModelForAgent to add the agent with appropriate defaults
+			if !setDefaultModelForAgent(agentName) {
+				logging.Warn("failed to set default model for required agent", "agent", agentName)
+			}
+		}
+	}
+}
+
 // Validate checks if the configuration is valid and applies defaults where needed.
 func Validate() error {
 	if cfg == nil {
 		return fmt.Errorf("config not loaded")
 	}
+
+	// Ensure all required agents exist before validation
+	ensureRequiredAgents()
 
 	// Validate agent models
 	for name, agent := range cfg.Agents {
