@@ -273,6 +273,9 @@ func setProviderDefaults() {
 	if apiKey := os.Getenv("XAI_API_KEY"); apiKey != "" {
 		viper.SetDefault("providers.xai.apiKey", apiKey)
 	}
+	if apiKey := os.Getenv("CODED_API_KEY"); apiKey != "" {
+		viper.SetDefault("providers.coded.apiKey", apiKey)
+	}
 	if apiKey := os.Getenv("AZURE_OPENAI_ENDPOINT"); apiKey != "" {
 		// api-key may be empty when using Entra ID credentials – that's okay
 		viper.SetDefault("providers.azure.apiKey", os.Getenv("AZURE_OPENAI_API_KEY"))
@@ -291,9 +294,10 @@ func setProviderDefaults() {
 	// 4. Google Gemini
 	// 5. Groq
 	// 6. OpenRouter
-	// 7. AWS Bedrock
-	// 8. Azure
-	// 9. Google Cloud VertexAI
+	// 7. Coded
+	// 8. AWS Bedrock
+	// 9. Azure
+	// 10. Google Cloud VertexAI
 
 	// copilot configuration
 	if key := viper.GetString("providers.copilot.apiKey"); strings.TrimSpace(key) != "" {
@@ -355,6 +359,15 @@ func setProviderDefaults() {
 		viper.SetDefault("agents.summarizer.model", models.XAIGrok3Beta)
 		viper.SetDefault("agents.task.model", models.XAIGrok3Beta)
 		viper.SetDefault("agents.title.model", models.XAiGrok3MiniFastBeta)
+		return
+	}
+
+	// Coded configuration
+	if key := viper.GetString("providers.coded.apiKey"); strings.TrimSpace(key) != "" {
+		viper.SetDefault("agents.coder.model", models.CodedClaude4Sonnet)
+		viper.SetDefault("agents.summarizer.model", models.CodedClaude4Sonnet)
+		viper.SetDefault("agents.task.model", models.CodedClaude4Sonnet)
+		viper.SetDefault("agents.title.model", models.CodedGPT41Mini)
 		return
 	}
 
@@ -655,6 +668,10 @@ func getProviderAPIKey(provider models.ModelProvider) string {
 		return os.Getenv("AZURE_OPENAI_API_KEY")
 	case models.ProviderOpenRouter:
 		return os.Getenv("OPENROUTER_API_KEY")
+	case models.ProviderXAI:
+		return os.Getenv("XAI_API_KEY")
+	case models.ProviderCoded:
+		return os.Getenv("CODED_API_KEY")
 	case models.ProviderBedrock:
 		if hasAWSCredentials() {
 			return "aws-credentials-available"
@@ -777,6 +794,31 @@ func setDefaultModelForAgent(agent AgentName) bool {
 		cfg.Agents[agent] = Agent{
 			Model:     models.QWENQwq,
 			MaxTokens: maxTokens,
+		}
+		return true
+	}
+
+	if apiKey := os.Getenv("CODED_API_KEY"); apiKey != "" {
+		var model models.ModelID
+		maxTokens := int64(5000)
+		reasoningEffort := ""
+
+		switch agent {
+		case AgentTitle:
+			model = models.CodedGPT41Mini
+			maxTokens = 80
+		case AgentTask:
+			model = models.CodedClaude4Sonnet
+			reasoningEffort = "medium"
+		default:
+			model = models.CodedClaude4Sonnet
+			reasoningEffort = "medium"
+		}
+
+		cfg.Agents[agent] = Agent{
+			Model:           model,
+			MaxTokens:       maxTokens,
+			ReasoningEffort: reasoningEffort,
 		}
 		return true
 	}
