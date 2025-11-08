@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"time"
 
 	"github.com/opencode-ai/opencode/internal/config"
 	"github.com/opencode-ai/opencode/internal/llm/tools"
@@ -170,32 +171,85 @@ func GetMcpTools(ctx context.Context, permissions permission.Service) []tools.Ba
 	if len(mcpTools) > 0 {
 		return mcpTools
 	}
-	for name, m := range config.Get().MCPServers {
-		switch m.Type {
-		case config.MCPStdio:
-			c, err := client.NewStdioMCPClient(
-				m.Command,
-				m.Env,
-				m.Args...,
-			)
-			if err != nil {
-				logging.Error("error creating mcp client", "error", err)
-				continue
+
+	// Use channels to collect tools from each server concurrently
+	type mcpResult struct {
+		name  string
+		tools []tools.BaseTool
+		err   error
+	}
+
+	servers := config.Get().MCPServers
+	resultCh := make(chan mcpResult, len(servers))
+
+	// Process each MCP server concurrently with individual timeouts
+	for name, m := range servers {
+		go func(serverName string, serverConfig config.MCPServer) {
+			// Create a per-server timeout context (10 seconds per server)
+			serverCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+			defer cancel()
+
+			result := mcpResult{name: serverName}
+
+			// Channel to receive tools or timeout
+			toolsCh := make(chan []tools.BaseTool, 1)
+			errCh := make(chan error, 1)
+
+			go func() {
+				var c MCPClient
+				var err error
+
+				switch serverConfig.Type {
+				case config.MCPStdio:
+					c, err = client.NewStdioMCPClient(
+						serverConfig.Command,
+						serverConfig.Env,
+						serverConfig.Args...,
+					)
+				case config.MCPSse:
+					c, err = client.NewSSEMCPClient(
+						serverConfig.URL,
+						client.WithHeaders(serverConfig.Headers),
+					)
+				default:
+					errCh <- fmt.Errorf("unknown MCP server type: %v", serverConfig.Type)
+					return
+				}
+
+				if err != nil {
+					errCh <- err
+					return
+				}
+
+				tools := getTools(serverCtx, serverName, serverConfig, permissions, c)
+				toolsCh <- tools
+			}()
+
+			// Wait for either tools, error, or timeout
+			select {
+			case tools := <-toolsCh:
+				result.tools = tools
+				logging.Info("successfully initialized MCP server", "name", serverName, "tools_count", len(tools))
+			case err := <-errCh:
+				result.err = err
+				logging.Error("error initializing MCP server", "name", serverName, "error", err)
+			case <-serverCtx.Done():
+				result.err = fmt.Errorf("timeout initializing MCP server (exceeded 10s)")
+				logging.Error("MCP server initialization timed out", "name", serverName, "timeout", "10s")
 			}
 
-			mcpTools = append(mcpTools, getTools(ctx, name, m, permissions, c)...)
-		case config.MCPSse:
-			c, err := client.NewSSEMCPClient(
-				m.URL,
-				client.WithHeaders(m.Headers),
-			)
-			if err != nil {
-				logging.Error("error creating mcp client", "error", err)
-				continue
-			}
-			mcpTools = append(mcpTools, getTools(ctx, name, m, permissions, c)...)
+			resultCh <- result
+		}(name, m)
+	}
+
+	// Collect results from all servers
+	for i := 0; i < len(servers); i++ {
+		result := <-resultCh
+		if result.err == nil && len(result.tools) > 0 {
+			mcpTools = append(mcpTools, result.tools...)
 		}
 	}
 
+	logging.Info("MCP tools initialization complete", "total_tools", len(mcpTools), "total_servers", len(servers))
 	return mcpTools
 }
