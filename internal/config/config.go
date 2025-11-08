@@ -484,7 +484,7 @@ func validateAgent(cfg *Config, name AgentName, agent Agent) error {
 			"configured_model", agent.Model)
 
 		// Set default model based on available providers
-		if setDefaultModelForAgent(name) {
+		if setDefaultModelForAgent(name, cfg) {
 			logging.Info("set default model for agent", "agent", name, "model", cfg.Agents[name].Model)
 		} else {
 			return fmt.Errorf("no valid provider available for agent %s", name)
@@ -506,7 +506,7 @@ func validateAgent(cfg *Config, name AgentName, agent Agent) error {
 				"provider", provider)
 
 			// Set default model based on available providers
-			if setDefaultModelForAgent(name) {
+			if setDefaultModelForAgent(name, cfg) {
 				logging.Info("set default model for agent", "agent", name, "model", cfg.Agents[name].Model)
 			} else {
 				return fmt.Errorf("no valid provider available for agent %s", name)
@@ -526,7 +526,7 @@ func validateAgent(cfg *Config, name AgentName, agent Agent) error {
 			"provider", provider)
 
 		// Set default model based on available providers
-		if setDefaultModelForAgent(name) {
+		if setDefaultModelForAgent(name, cfg) {
 			logging.Info("set default model for agent", "agent", name, "model", cfg.Agents[name].Model)
 		} else {
 			return fmt.Errorf("no valid provider available for agent %s", name)
@@ -668,7 +668,22 @@ func getProviderAPIKey(provider models.ModelProvider) string {
 }
 
 // setDefaultModelForAgent sets a default model for an agent based on available providers
-func setDefaultModelForAgent(agent AgentName) bool {
+func setDefaultModelForAgent(agent AgentName, config *Config) bool {
+	// Helper function to check if a provider is available (either from env or config)
+	hasProvider := func(provider models.ModelProvider, envKey string) bool {
+		// Check environment variable first
+		if envKey != "" {
+			if apiKey := os.Getenv(envKey); apiKey != "" {
+				return true
+			}
+		}
+		// Check config providers
+		if providerCfg, exists := config.Providers[provider]; exists {
+			return !providerCfg.Disabled && providerCfg.APIKey != ""
+		}
+		return false
+	}
+
 	if hasCopilotCredentials() {
 		maxTokens := int64(5000)
 		if agent == AgentTitle {
@@ -682,7 +697,7 @@ func setDefaultModelForAgent(agent AgentName) bool {
 		return true
 	}
 	// Check providers in order of preference
-	if apiKey := os.Getenv("ANTHROPIC_API_KEY"); apiKey != "" {
+	if hasProvider(models.ProviderAnthropic, "ANTHROPIC_API_KEY") {
 		maxTokens := int64(5000)
 		if agent == AgentTitle {
 			maxTokens = 80
@@ -694,7 +709,7 @@ func setDefaultModelForAgent(agent AgentName) bool {
 		return true
 	}
 
-	if apiKey := os.Getenv("OPENAI_API_KEY"); apiKey != "" {
+	if hasProvider(models.ProviderOpenAI, "OPENAI_API_KEY") {
 		var model models.ModelID
 		maxTokens := int64(5000)
 		reasoningEffort := ""
@@ -722,7 +737,7 @@ func setDefaultModelForAgent(agent AgentName) bool {
 		return true
 	}
 
-	if apiKey := os.Getenv("OPENROUTER_API_KEY"); apiKey != "" {
+	if hasProvider(models.ProviderOpenRouter, "OPENROUTER_API_KEY") {
 		var model models.ModelID
 		maxTokens := int64(5000)
 		reasoningEffort := ""
@@ -750,7 +765,7 @@ func setDefaultModelForAgent(agent AgentName) bool {
 		return true
 	}
 
-	if apiKey := os.Getenv("GEMINI_API_KEY"); apiKey != "" {
+	if hasProvider(models.ProviderGemini, "GEMINI_API_KEY") {
 		var model models.ModelID
 		maxTokens := int64(5000)
 
@@ -768,7 +783,7 @@ func setDefaultModelForAgent(agent AgentName) bool {
 		return true
 	}
 
-	if apiKey := os.Getenv("GROQ_API_KEY"); apiKey != "" {
+	if hasProvider(models.ProviderGROQ, "GROQ_API_KEY") {
 		maxTokens := int64(5000)
 		if agent == AgentTitle {
 			maxTokens = 80
