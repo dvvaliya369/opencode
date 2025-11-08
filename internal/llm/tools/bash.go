@@ -229,8 +229,14 @@ func (b *bashTool) Info() ToolInfo {
 
 func (b *bashTool) Run(ctx context.Context, call ToolCall) (ToolResponse, error) {
 	var params BashParams
+	
+	// Fix for GitHub Issue #283: Better error handling for invalid/empty tool arguments
+	if call.Input == "" || call.Input == "{}" {
+		return NewTextErrorResponse("Invalid tool call: no parameters provided. The 'command' parameter is required."), nil
+	}
+	
 	if err := json.Unmarshal([]byte(call.Input), &params); err != nil {
-		return NewTextErrorResponse("invalid parameters"), nil
+		return NewTextErrorResponse(fmt.Sprintf("invalid parameters: %s", err)), nil
 	}
 
 	if params.Timeout > MaxTimeout {

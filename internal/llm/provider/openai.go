@@ -138,6 +138,10 @@ func (o *openaiClient) convertTools(tools []tools.BaseTool) []openai.ChatComplet
 					"type":       "object",
 					"properties": info.Parameters,
 					"required":   info.Required,
+					// Fix for GitHub Issue #283: Add additionalProperties: false to enforce strict schema validation
+					// This prevents models (especially smaller ones via Ollama) from generating empty objects {}
+					// instead of providing required parameters
+					"additionalProperties": false,
 				},
 			},
 		}

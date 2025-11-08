@@ -99,6 +99,12 @@ func (w *writeTool) Info() ToolInfo {
 
 func (w *writeTool) Run(ctx context.Context, call ToolCall) (ToolResponse, error) {
 	var params WriteParams
+	
+	// Fix for GitHub Issue #283: Better error handling for invalid/empty tool arguments
+	if call.Input == "" || call.Input == "{}" {
+		return NewTextErrorResponse("Invalid tool call: no parameters provided. The 'file_path' and 'content' parameters are required."), nil
+	}
+	
 	if err := json.Unmarshal([]byte(call.Input), &params); err != nil {
 		return NewTextErrorResponse(fmt.Sprintf("error parsing parameters: %s", err)), nil
 	}

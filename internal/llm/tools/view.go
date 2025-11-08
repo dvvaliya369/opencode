@@ -99,12 +99,18 @@ func (v *viewTool) Info() ToolInfo {
 func (v *viewTool) Run(ctx context.Context, call ToolCall) (ToolResponse, error) {
 	var params ViewParams
 	logging.Debug("view tool params", "params", call.Input)
+	
+	// Fix for GitHub Issue #283: Better error handling for invalid/empty tool arguments
+	if call.Input == "" || call.Input == "{}" {
+		return NewTextErrorResponse("Invalid tool call: no parameters provided. The 'file_path' parameter is required."), nil
+	}
+	
 	if err := json.Unmarshal([]byte(call.Input), &params); err != nil {
-		return NewTextErrorResponse(fmt.Sprintf("error parsing parameters: %s", err)), nil
+		return NewTextErrorResponse(fmt.Sprintf("error parsing parameters: %s. Expected format: {\"file_path\": \"path/to/file\"}", err)), nil
 	}
 
 	if params.FilePath == "" {
-		return NewTextErrorResponse("file_path is required"), nil
+		return NewTextErrorResponse("file_path is required. Please provide the path to the file you want to view."), nil
 	}
 
 	// Handle relative paths
